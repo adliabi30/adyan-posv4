@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ADYAN Official Corporate Color System (Bab 03) */
+  --color-adyan-red: #A51E25;
+  --color-adyan-red-hover: #8A181E;
+  --color-adyan-charcoal: #171717;
+  --color-adyan-light-grey: #F4F4F2;
+  --color-adyan-bright-red: #E53935;
+  --color-adyan-orange: #FF8A00;
+  --color-adyan-slate-blue: #2D3E50;
+  --color-adyan-teal: #009688;
+  --color-adyan-white: #FFFFFF;
+  --color-adyan-border: #E0E0E0;
+  --color-adyan-muted: #9E9E9E;
+  --color-adyan-dark-grey: #424242;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: #F4F4F2;
+    color: #171717;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #thermal-receipt-print,
+  #thermal-receipt-print * {
+    visibility: visible;
+  }
+  #thermal-receipt-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 58mm;
+    padding: 4mm;
+    background: #FFFFFF;
+    color: #171717;
+  }
+}

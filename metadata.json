@@ -1,0 +1,6 @@
+{
+  "name": "ADYAN POS — Hybrid Offline-First Retail POS",
+  "description": "Sistem kasir dan manajemen toko ritel berbasis arsitektur hybrid offline-first oleh PT Adyan Solusi Digital Asia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
