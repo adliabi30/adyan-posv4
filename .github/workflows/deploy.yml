@@ -32,9 +32,6 @@ jobs:
 
       - name: Build
         run: npm run build
-        env:
-          # Jika base path di vite.config.ts belum diset ke './' atau '/adyan-posv4/', aktifkan baris di bawah jika aset 404:
-          # VITE_BASE_PATH: /adyan-posv4/
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -51,5 +48,6 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/configure-pages@v4
+
       - name: Deploy to GitHub Pages artifact
         uses: actions/deploy-pages@v4
