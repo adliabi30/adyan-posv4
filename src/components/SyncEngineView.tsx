@@ -297,10 +297,26 @@ export const SyncEngineView: React.FC<SyncEngineViewProps> = ({
               </thead>
               <tbody className="divide-y divide-[#E0E0E0] text-[#424242]">
                 <tr>
-                  <td className="px-4 py-2 font-medium text-[#171717]">Akses Harga Modal / HPP</td>
+                  <td className="px-4 py-2 font-medium text-[#171717]">Tampilan Dashboard Awal</td>
+                  <td className="px-4 py-2 font-semibold text-[#009688]">Dashboard Pemilik</td>
+                  <td className="px-4 py-2 font-semibold text-[#2D3E50]">Dashboard Admin</td>
+                  <td className="px-4 py-2 font-semibold text-[#A51E25]">Terminal Kasir &amp; Shift</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2 font-medium text-[#171717]">Akses Harga Modal / HPP &amp; Stok</td>
                   <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
+                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
+                  <td className="px-4 py-2 font-semibold text-[#E53935]">Menu Tersembunyi</td>
+                </tr>
+                <tr>
+                  <td className="px-4 py-2 font-medium text-[#171717]">
+                    Laporan Laba Kotor &amp; Audit Sensitif
+                  </td>
                   <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
                   <td className="px-4 py-2 font-semibold text-[#E53935]">Disembunyikan</td>
+                  <td className="px-4 py-2 font-semibold text-[#FF8A00]">
+                    Ringkasan Shift Sendiri
+                  </td>
                 </tr>
                 <tr>
                   <td className="px-4 py-2 font-medium text-[#171717]">
@@ -311,18 +327,12 @@ export const SyncEngineView: React.FC<SyncEngineViewProps> = ({
                   <td className="px-4 py-2 font-semibold text-[#FF8A00]">Wajib PIN Supervisor</td>
                 </tr>
                 <tr>
-                  <td className="px-4 py-2 font-medium text-[#171717]">Kulakan &amp; Stok Opname</td>
-                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
-                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
-                  <td className="px-4 py-2 font-semibold text-[#E53935]">Tidak Ada Akses</td>
-                </tr>
-                <tr>
-                  <td className="px-4 py-2 font-medium text-[#171717]">Laporan Laba Kotor</td>
-                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
-                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
-                  <td className="px-4 py-2 font-semibold text-[#FF8A00]">
-                    Ringkasan Shift Sendiri
+                  <td className="px-4 py-2 font-medium text-[#171717]">
+                    Sinkronisasi Cloud &amp; Kelola PIN Staf
                   </td>
+                  <td className="px-4 py-2 font-semibold text-[#009688]">Penuh</td>
+                  <td className="px-4 py-2 font-semibold text-[#E53935]">Disembunyikan</td>
+                  <td className="px-4 py-2 font-semibold text-[#E53935]">Disembunyikan</td>
                 </tr>
               </tbody>
             </table>

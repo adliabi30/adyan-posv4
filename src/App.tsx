@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Cloud,
   CloudOff,
+  LayoutDashboard,
   LogOut,
   Menu,
   Package,
@@ -22,6 +23,7 @@ import { PinModal } from './components/PinModal';
 import { PosView } from './components/PosView';
 import { ReceiptModal } from './components/ReceiptModal';
 import { ReceivablesView } from './components/ReceivablesView';
+import { RoleDashboardView } from './components/RoleDashboardView';
 import { ShiftModal } from './components/ShiftModal';
 import { SyncEngineView } from './components/SyncEngineView';
 import {
@@ -55,6 +57,7 @@ import type {
 import { generateUuid } from './utils/format';
 
 type NavTab =
+  | 'DASHBOARD'
   | 'POS'
   | 'INVENTORY'
   | 'RECEIVABLES'
@@ -76,6 +79,7 @@ const NAV_ITEMS: Array<{
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }> = [
+  { id: 'DASHBOARD', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'POS', label: 'Kasir & Checkout', icon: ShoppingCart },
   { id: 'INVENTORY', label: 'Stok & Kulakan', icon: Package },
   { id: 'RECEIVABLES', label: 'Pelanggan & Kasbon', icon: Users },
@@ -85,9 +89,29 @@ const NAV_ITEMS: Array<{
   { id: 'SETTINGS', label: 'Peran & PIN Staf', icon: Shield },
 ];
 
+const ALLOWED_TABS_BY_ROLE: Record<UserRole, NavTab[]> = {
+  OWNER: ['DASHBOARD', 'REPORTS', 'INVENTORY', 'RECEIVABLES', 'EXPENSES', 'POS', 'SYNC', 'SETTINGS'],
+  ADMIN: ['DASHBOARD', 'INVENTORY', 'RECEIVABLES', 'EXPENSES', 'POS'],
+  CASHIER: ['POS', 'EXPENSES', 'REPORTS'],
+};
+
+function getDefaultTabForRole(role: UserRole): NavTab {
+  return role === 'CASHIER' ? 'POS' : 'DASHBOARD';
+}
+
+function getNavLabelForRole(tab: NavTab, role: UserRole): string {
+  if (tab === 'DASHBOARD') {
+    return role === 'OWNER' ? 'Dashboard Pemilik' : 'Dashboard Admin';
+  }
+  if (tab === 'REPORTS' && role === 'CASHIER') {
+    return 'Ringkasan Shift';
+  }
+  return NAV_ITEMS.find((item) => item.id === tab)?.label ?? 'ADYAN POS';
+}
+
 const ROLE_LABELS: Record<UserRole, string> = {
   OWNER: 'Pemilik',
-  ADMIN: 'Admin',
+  ADMIN: 'Admin Toko',
   CASHIER: 'Kasir',
 };
 
@@ -311,7 +335,7 @@ export default function App() {
   ) => {
     setCurrentUser(user);
     setToken(accessToken);
-    setActiveTab('POS');
+    setActiveTab(getDefaultTabForRole(user.role));
     setSyncNotice({
       type: isOfflineSession ? 'warning' : 'success',
       text: isOfflineSession
@@ -348,6 +372,7 @@ export default function App() {
       setToken(tok);
     }
     setCurrentUser(user);
+    setActiveTab(getDefaultTabForRole(user.role));
     setSyncNotice({
       type: 'success',
       text: `Beralih akun aktif ke ${user.name} (${ROLE_LABELS[user.role]}).`,
@@ -566,7 +591,18 @@ export default function App() {
     );
   }
 
-  const activeNavMeta = NAV_ITEMS.find((item) => item.id === activeTab)!;
+  const allowedTabs = ALLOWED_TABS_BY_ROLE[currentUser.role];
+  const safeActiveTab: NavTab = allowedTabs.includes(activeTab)
+    ? activeTab
+    : getDefaultTabForRole(currentUser.role);
+  const roleNavItems = allowedTabs.map((tabId) => {
+    const base = NAV_ITEMS.find((item) => item.id === tabId)!;
+    return {
+      ...base,
+      label: getNavLabelForRole(tabId, currentUser.role),
+    };
+  });
+  const activePageTitle = getNavLabelForRole(safeActiveTab, currentUser.role);
 
   return (
     <div className="flex min-h-screen bg-[#F4F4F2] text-[#171717]">
@@ -579,15 +615,15 @@ export default function App() {
               ADYAN POS
             </p>
             <p className="truncate text-[11px] text-[#9E9E9E]">
-              Solusi Digital Asia
+              Mode {ROLE_LABELS[currentUser.role]}
             </p>
           </div>
         </div>
 
         <nav className="flex-1 space-y-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {roleNavItems.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const active = safeActiveTab === item.id;
             return (
               <button
                 key={item.id}
@@ -621,17 +657,21 @@ export default function App() {
               {ROLE_LABELS[currentUser.role]} · @{currentUser.username}
             </p>
             <div className="mt-2.5 flex gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveTab('SETTINGS')}
-                className="flex-1 rounded-md border border-white/15 bg-[#171717] px-2 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#2D3E50]"
-              >
-                Peran / PIN
-              </button>
+              {currentUser.role === 'OWNER' && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('SETTINGS')}
+                  className="flex-1 rounded-md border border-white/15 bg-[#171717] px-2 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#2D3E50]"
+                >
+                  Peran / PIN
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center justify-center gap-1 rounded-md border border-[#A51E25]/60 bg-[#A51E25]/20 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#A51E25]"
+                className={`inline-flex items-center justify-center gap-1 rounded-md border border-[#A51E25]/60 bg-[#A51E25]/20 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#A51E25] ${
+                  currentUser.role === 'OWNER' ? '' : 'w-full'
+                }`}
                 title="Keluar ke halaman Login"
               >
                 <LogOut className="h-3 w-3" />
@@ -653,7 +693,10 @@ export default function App() {
             <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
               <div className="flex items-center gap-2.5">
                 <AdyanLogoMark />
-                <span className="text-sm font-bold text-white">ADYAN POS</span>
+                <div>
+                  <p className="text-sm font-bold text-white">ADYAN POS</p>
+                  <p className="text-[11px] text-[#9E9E9E]">Mode {ROLE_LABELS[currentUser.role]}</p>
+                </div>
               </div>
               <button
                 type="button"
@@ -664,9 +707,9 @@ export default function App() {
               </button>
             </div>
             <nav className="flex-1 space-y-1 p-3">
-              {NAV_ITEMS.map((item) => {
+              {roleNavItems.map((item) => {
                 const Icon = item.icon;
-                const active = activeTab === item.id;
+                const active = safeActiveTab === item.id;
                 return (
                   <button
                     key={item.id}
@@ -722,10 +765,10 @@ export default function App() {
             </button>
             <div className="min-w-0">
               <h1 className="truncate text-sm font-bold text-[#A51E25]">
-                {activeNavMeta.label}
+                {activePageTitle}
               </h1>
               <p className="truncate text-[11px] text-[#424242]">
-                {snapshot.outlet.name} · {snapshot.outlet.phone}
+                {ROLE_LABELS[currentUser.role]} · {snapshot.outlet.name} · {snapshot.outlet.phone}
               </p>
             </div>
           </div>
@@ -769,8 +812,13 @@ export default function App() {
               onClick={() => {
                 if (isEffectiveOnline) {
                   void handleTriggerSync();
-                } else {
+                } else if (currentUser.role === 'OWNER') {
                   setActiveTab('SYNC');
+                } else {
+                  setSyncNotice({
+                    type: 'warning',
+                    text: 'Perangkat sedang offline — antrean transaksi tersimpan aman di lokal dan akan otomatis tersinkron saat online.',
+                  });
                 }
               }}
               disabled={isSyncing}
@@ -828,7 +876,36 @@ export default function App() {
         )}
 
         <main className="flex-1 p-4 lg:p-6">
-          {activeTab === 'POS' && (
+          {safeActiveTab === 'DASHBOARD' &&
+            (currentUser.role === 'OWNER' || currentUser.role === 'ADMIN') && (
+              <RoleDashboardView
+                currentUser={currentUser}
+                outlet={snapshot.outlet}
+                products={snapshot.products}
+                stockBalances={snapshot.stock_balances}
+                stockMovements={snapshot.stock_movements}
+                customers={snapshot.customers}
+                receivables={snapshot.receivables}
+                receivablePayments={snapshot.receivable_payments}
+                sales={snapshot.sales}
+                expenses={snapshot.expenses}
+                cashierShifts={snapshot.cashier_shifts}
+                auditLogs={snapshot.audit_logs}
+                conflicts={snapshot.conflicts}
+                activeShift={activeShift}
+                pendingQueueCount={pendingQueueCount}
+                isEffectiveOnline={isEffectiveOnline}
+                lastSuccessfulSyncAt={snapshot.lastSuccessfulSyncAt}
+                onNavigate={(target) => {
+                  if (allowedTabs.includes(target)) {
+                    setActiveTab(target);
+                  }
+                }}
+                onOpenShiftModal={() => setShowShiftModal(true)}
+              />
+            )}
+
+          {safeActiveTab === 'POS' && (
             <PosView
               outlet={snapshot.outlet}
               deviceId={snapshot.deviceId}
@@ -860,36 +937,40 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'INVENTORY' && (
-            <InventoryView
-              outlet={snapshot.outlet}
-              deviceId={snapshot.deviceId}
-              currentUser={currentUser}
-              categories={snapshot.categories}
-              products={snapshot.products}
-              productUnits={snapshot.product_units}
-              stockBalances={snapshot.stock_balances}
-              stockMovements={snapshot.stock_movements}
-              onCommitStockMovement={handleCommitStockMovement}
-              onCommitProduct={handleCommitProduct}
-            />
-          )}
+          {safeActiveTab === 'INVENTORY' &&
+            (currentUser.role === 'OWNER' || currentUser.role === 'ADMIN') && (
+              <InventoryView
+                outlet={snapshot.outlet}
+                deviceId={snapshot.deviceId}
+                currentUser={currentUser}
+                categories={snapshot.categories}
+                products={snapshot.products}
+                productUnits={snapshot.product_units}
+                stockBalances={snapshot.stock_balances}
+                stockMovements={snapshot.stock_movements}
+                onCommitStockMovement={handleCommitStockMovement}
+                onCommitProduct={handleCommitProduct}
+              />
+            )}
 
-          {activeTab === 'RECEIVABLES' && (
-            <ReceivablesView
-              outlet={snapshot.outlet}
-              currentUser={currentUser}
-              customers={snapshot.customers}
-              receivables={snapshot.receivables}
-              receivablePayments={snapshot.receivable_payments}
-              onCommitCustomer={handleCommitCustomer}
-              onCommitReceivablePayment={handleCommitReceivablePayment}
-            />
-          )}
+          {safeActiveTab === 'RECEIVABLES' &&
+            (currentUser.role === 'OWNER' || currentUser.role === 'ADMIN') && (
+              <ReceivablesView
+                outlet={snapshot.outlet}
+                currentUser={currentUser}
+                customers={snapshot.customers}
+                receivables={snapshot.receivables}
+                receivablePayments={snapshot.receivable_payments}
+                onCommitCustomer={handleCommitCustomer}
+                onCommitReceivablePayment={handleCommitReceivablePayment}
+              />
+            )}
 
-          {(activeTab === 'EXPENSES' || activeTab === 'REPORTS') && (
+          {(safeActiveTab === 'EXPENSES' ||
+            (safeActiveTab === 'REPORTS' &&
+              (currentUser.role === 'OWNER' || currentUser.role === 'CASHIER'))) && (
             <ExpensesReportsView
-              mode={activeTab === 'EXPENSES' ? 'EXPENSES' : 'REPORTS'}
+              mode={safeActiveTab === 'EXPENSES' ? 'EXPENSES' : 'REPORTS'}
               outlet={snapshot.outlet}
               currentUser={currentUser}
               activeShift={activeShift}
@@ -902,32 +983,33 @@ export default function App() {
             />
           )}
 
-          {(activeTab === 'SYNC' || activeTab === 'SETTINGS') && (
-            <SyncEngineView
-              mode={activeTab === 'SYNC' ? 'SYNC' : 'SETTINGS'}
-              deviceId={snapshot.deviceId}
-              pullCursor={snapshot.pullCursor}
-              lastSuccessfulSyncAt={snapshot.lastSuccessfulSyncAt}
-              isSimulatedOffline={isSimulatedOffline}
-              isSyncing={isSyncing}
-              syncQueue={snapshot.sync_queue}
-              localSales={snapshot.sales}
-              localGrossSales={localParityTotals.grossSales}
-              localExpensesTotal={localParityTotals.expensesTotal}
-              localOpenReceivables={localParityTotals.openReceivables}
-              localMovementsCount={snapshot.stock_movements.length}
-              users={snapshot.users}
-              currentUser={currentUser}
-              token={token}
-              onToggleOffline={handleToggleOffline}
-              onTriggerSync={handleTriggerSync}
-              onSwitchUser={handleSwitchUser}
-              onResetLocalDemo={handleResetLocalDemo}
-              onRefreshLocal={async () => {
-                await refreshLocal();
-              }}
-            />
-          )}
+          {(safeActiveTab === 'SYNC' || safeActiveTab === 'SETTINGS') &&
+            currentUser.role === 'OWNER' && (
+              <SyncEngineView
+                mode={safeActiveTab === 'SYNC' ? 'SYNC' : 'SETTINGS'}
+                deviceId={snapshot.deviceId}
+                pullCursor={snapshot.pullCursor}
+                lastSuccessfulSyncAt={snapshot.lastSuccessfulSyncAt}
+                isSimulatedOffline={isSimulatedOffline}
+                isSyncing={isSyncing}
+                syncQueue={snapshot.sync_queue}
+                localSales={snapshot.sales}
+                localGrossSales={localParityTotals.grossSales}
+                localExpensesTotal={localParityTotals.expensesTotal}
+                localOpenReceivables={localParityTotals.openReceivables}
+                localMovementsCount={snapshot.stock_movements.length}
+                users={snapshot.users}
+                currentUser={currentUser}
+                token={token}
+                onToggleOffline={handleToggleOffline}
+                onTriggerSync={handleTriggerSync}
+                onSwitchUser={handleSwitchUser}
+                onResetLocalDemo={handleResetLocalDemo}
+                onRefreshLocal={async () => {
+                  await refreshLocal();
+                }}
+              />
+            )}
         </main>
       </div>
 

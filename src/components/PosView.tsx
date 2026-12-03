@@ -432,15 +432,21 @@ export const PosView: React.FC<PosViewProps> = ({
     });
   };
 
-  const shiftSales = useMemo(() => sales.slice(0, 20), [sales]);
+  const shiftSales = useMemo(() => {
+    const scoped =
+      currentUser.role === 'CASHIER'
+        ? sales.filter((s) => s.cashier_id === currentUser.id)
+        : sales;
+    return scoped.slice(0, 20);
+  }, [currentUser.id, currentUser.role, sales]);
 
   return (
     <div className="space-y-4">
-      {/* Executive Operational Summary Strip */}
+      {/* Role-Scoped POS Summary Strip */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
           <p className="text-[11px] font-medium text-[#424242]">
-            {currentUser.role === 'CASHIER' ? 'Penjualan Anda' : 'Omzet Penjualan'}
+            {currentUser.role === 'CASHIER' ? 'Penjualan Shift Anda' : 'Omzet Penjualan'}
           </p>
           <p className="mt-1 font-mono text-lg font-extrabold tabular-nums text-[#A51E25]">
             {formatRupiah(posKpis.omzet)}
@@ -460,15 +466,31 @@ export const PosView: React.FC<PosViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
-          <p className="text-[11px] font-medium text-[#424242]">Piutang Kasbon Aktif</p>
-          <p className="mt-1 font-mono text-lg font-extrabold tabular-nums text-[#171717]">
-            {formatRupiah(posKpis.totalOpenKasbon)}
-          </p>
-          <p className="mt-0.5 text-[11px] font-semibold text-[#FF8A00] tabular-nums">
-            {receivables.filter((r) => r.status === 'UNPAID' || r.status === 'PARTIAL').length} nota belum lunas
-          </p>
-        </div>
+        {currentUser.role === 'CASHIER' ? (
+          <div className="rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
+            <p className="text-[11px] font-medium text-[#424242]">Laci Kasir Shift Anda</p>
+            <p
+              className={`mt-1 font-mono text-lg font-extrabold tabular-nums ${
+                activeShift ? 'text-[#009688]' : 'text-[#FF8A00]'
+              }`}
+            >
+              {activeShift ? formatRupiah(activeShift.opening_cash) : 'Belum Buka'}
+            </p>
+            <p className="mt-0.5 text-[11px] text-[#9E9E9E]">
+              {activeShift ? 'Modal awal shift aktif' : 'Klik Buka Shift sebelum transaksi'}
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
+            <p className="text-[11px] font-medium text-[#424242]">Piutang Kasbon Aktif</p>
+            <p className="mt-1 font-mono text-lg font-extrabold tabular-nums text-[#171717]">
+              {formatRupiah(posKpis.totalOpenKasbon)}
+            </p>
+            <p className="mt-0.5 text-[11px] font-semibold text-[#FF8A00] tabular-nums">
+              {receivables.filter((r) => r.status === 'UNPAID' || r.status === 'PARTIAL').length} nota belum lunas
+            </p>
+          </div>
+        )}
 
         <div className="rounded-xl border border-[#E0E0E0] bg-white px-4 py-3">
           <p className="text-[11px] font-medium text-[#424242]">Peringatan Stok</p>

@@ -51,13 +51,23 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
   const [expFromDrawer, setExpFromDrawer] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  const isCashier = currentUser.role === 'CASHIER';
   const canSeeGrossProfit = currentUser.role === 'OWNER' || currentUser.role === 'ADMIN';
 
+  const scopedExpenses = useMemo(() => {
+    if (!isCashier) return expenses;
+    return expenses.filter((e) => e.user_id === currentUser.id);
+  }, [currentUser.id, expenses, isCashier]);
+
+  const scopedShifts = useMemo(() => {
+    if (!isCashier) return cashierShifts;
+    return cashierShifts.filter((s) => s.user_id === currentUser.id);
+  }, [cashierShifts, currentUser.id, isCashier]);
+
   const metrics = useMemo(() => {
-    const relevantSales =
-      currentUser.role === 'CASHIER'
-        ? sales.filter((s) => s.cashier_id === currentUser.id)
-        : sales;
+    const relevantSales = isCashier
+      ? sales.filter((s) => s.cashier_id === currentUser.id)
+      : sales;
 
     const completed = relevantSales.filter((s) => s.status === 'COMPLETED');
     const grossOmzet = completed.reduce((acc, s) => acc + s.grand_total, 0);
@@ -87,8 +97,10 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
       }
     }
 
-    const totalExpenses = expenses.reduce((acc, e) => acc + e.amount, 0);
-    const totalReceivableCash = receivablePayments.reduce((acc, rp) => acc + rp.amount, 0);
+    const totalExpenses = scopedExpenses.reduce((acc, e) => acc + e.amount, 0);
+    const totalReceivableCash = isCashier
+      ? 0
+      : receivablePayments.reduce((acc, rp) => acc + rp.amount, 0);
     const netCashFlow = cashIn + nonCashIn + totalReceivableCash - totalExpenses;
     const grossProfit = grossOmzet - totalCogs;
 
@@ -108,7 +120,7 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
       netCashFlow,
       topProducts,
     };
-  }, [sales, expenses, receivablePayments, currentUser]);
+  }, [sales, scopedExpenses, receivablePayments, currentUser.id, isCashier]);
 
   const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -215,7 +227,9 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
 
         <div className="rounded-xl border border-[#E0E0E0] bg-white lg:col-span-8">
           <div className="flex items-center justify-between border-b border-[#E0E0E0] px-4 py-3">
-            <h3 className="text-sm font-bold text-[#171717]">Riwayat Pengeluaran Toko</h3>
+            <h3 className="text-sm font-bold text-[#171717]">
+              {isCashier ? 'Riwayat Pengeluaran Laci Anda' : 'Riwayat Pengeluaran Toko'}
+            </h3>
             <span className="font-mono text-xs font-bold tabular-nums text-[#E53935]">
               Total: {formatRupiah(metrics.totalExpenses)}
             </span>
@@ -232,14 +246,14 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E0E0E0] tabular-nums">
-                {expenses.length === 0 ? (
+                {scopedExpenses.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-10 text-center text-[#424242]">
                       Belum ada pengeluaran tercatat.
                     </td>
                   </tr>
                 ) : (
-                  expenses.map((e) => (
+                  scopedExpenses.map((e) => (
                     <tr key={e.id} className="hover:bg-[#F4F4F2]/70">
                       <td className="px-4 py-3 font-mono text-[11px] text-[#9E9E9E] whitespace-nowrap">
                         {formatDateTime(e.device_created_at)}
@@ -272,14 +286,16 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
       {!canSeeGrossProfit && (
         <div className="flex items-center gap-2 rounded-xl border border-[#FF8A00]/45 bg-[#FF8A00]/12 px-4 py-3 text-xs font-medium text-[#171717]">
           <Lock className="h-4 w-4 shrink-0 text-[#FF8A00]" />
-          Mode Kasir: Menampilkan ringkasan transaksi shift Anda sendiri. Estimasi Laba Kotor (HPP) hanya tersedia untuk Admin &amp; Pemilik.
+          Mode Kasir: Menampilkan ringkasan transaksi dan laci kasir shift Anda sendiri. Data HPP, Laba Kotor, dan Audit Log hanya tersedia untuk Pemilik.
         </div>
       )}
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
-          <p className="text-xs font-medium text-[#424242]">Total Omzet Penjualan</p>
+          <p className="text-xs font-medium text-[#424242]">
+            {isCashier ? 'Total Penjualan Shift Anda' : 'Total Omzet Penjualan'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#A51E25]">
             {formatRupiah(metrics.grossOmzet)}
           </p>
@@ -288,17 +304,27 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
-          <p className="text-xs font-medium text-[#424242]">Estimasi Laba Kotor</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#009688]">
-            {canSeeGrossProfit ? formatRupiah(metrics.grossProfit) : 'Terkunci'}
-          </p>
-          <p className="mt-1 text-xs text-[#9E9E9E]">
-            {canSeeGrossProfit
-              ? 'Berdasarkan snapshot HPP (MAC) saat transaksi'
-              : 'Hak akses Pemilik / Admin'}
-          </p>
-        </div>
+        {canSeeGrossProfit ? (
+          <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
+            <p className="text-xs font-medium text-[#424242]">Estimasi Laba Kotor</p>
+            <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#009688]">
+              {formatRupiah(metrics.grossProfit)}
+            </p>
+            <p className="mt-1 text-xs text-[#9E9E9E]">
+              Berdasarkan snapshot HPP (MAC) saat transaksi
+            </p>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
+            <p className="text-xs font-medium text-[#424242]">Modal Awal Shift Aktif</p>
+            <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#009688]">
+              {activeShift ? formatRupiah(activeShift.opening_cash) : 'Belum Buka'}
+            </p>
+            <p className="mt-1 text-xs text-[#9E9E9E]">
+              {activeShift ? `Shift ${activeShift.user_name}` : 'Buka shift dari tombol di atas'}
+            </p>
+          </div>
+        )}
 
         <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
           <p className="text-xs font-medium text-[#424242]">Komposisi Pembayaran</p>
@@ -311,7 +337,9 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
         </div>
 
         <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
-          <p className="text-xs font-medium text-[#424242]">Arus Kas Bersih (Net Cash)</p>
+          <p className="text-xs font-medium text-[#424242]">
+            {isCashier ? 'Kas Bersih Shift Anda' : 'Arus Kas Bersih (Net Cash)'}
+          </p>
           <p className="mt-1 font-mono text-2xl font-extrabold tabular-nums text-[#171717]">
             {formatRupiah(metrics.netCashFlow)}
           </p>
@@ -326,7 +354,9 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
         <div className="rounded-xl border border-[#E0E0E0] bg-white lg:col-span-6">
           <div className="flex items-center gap-2 border-b border-[#E0E0E0] px-4 py-3">
             <BarChart3 className="h-4 w-4 text-[#A51E25]" />
-            <h3 className="text-sm font-bold text-[#171717]">Produk Terlaris</h3>
+            <h3 className="text-sm font-bold text-[#171717]">
+              {isCashier ? 'Produk Terjual di Shift Anda' : 'Produk Terlaris'}
+            </h3>
           </div>
           <div className="divide-y divide-[#E0E0E0] p-4">
             {metrics.topProducts.length === 0 ? (
@@ -353,63 +383,71 @@ export const ExpensesReportsView: React.FC<ExpensesReportsViewProps> = ({
         {/* Shift & Audit Summary */}
         <div className="space-y-5 lg:col-span-6">
           <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
-            <h3 className="text-sm font-bold text-[#171717]">Riwayat Shift Kasir</h3>
+            <h3 className="text-sm font-bold text-[#171717]">
+              {isCashier ? 'Riwayat Shift Anda' : 'Riwayat Shift Kasir'}
+            </h3>
             <div className="mt-3 divide-y divide-[#E0E0E0] text-xs tabular-nums">
-              {cashierShifts.map((sh) => {
-                const diff =
-                  sh.closing_cash_actual !== null && sh.closing_cash_expected !== null
-                    ? sh.closing_cash_actual - sh.closing_cash_expected
-                    : null;
-                return (
-                  <div key={sh.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[#171717]">
-                        {sh.user_name} ·{' '}
-                        <span
-                          className={
-                            sh.status === 'OPEN' ? 'text-[#009688]' : 'text-[#9E9E9E]'
-                          }
-                        >
-                          {sh.status === 'OPEN' ? 'Aktif' : 'Ditutup'}
-                        </span>
-                      </span>
-                      <span className="font-mono text-[#424242]">
-                        Modal {formatRupiah(sh.opening_cash)}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 font-mono text-[11px] text-[#9E9E9E]">
-                      Buka: {formatDateTime(sh.opened_at)}
-                      {sh.closed_at ? ` · Tutup: ${formatDateTime(sh.closed_at)}` : ''}
-                      {diff !== null ? ` · Selisih: ${formatRupiah(diff)}` : ''}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
-            <h3 className="text-sm font-bold text-[#171717]">Audit Log Aksi Sensitif</h3>
-            <div className="mt-3 divide-y divide-[#E0E0E0] text-xs">
-              {auditLogs.length === 0 ? (
-                <p className="py-4 text-[#424242]">
-                  Belum ada log aksi sensitif (Void / Override).
-                </p>
+              {scopedShifts.length === 0 ? (
+                <p className="py-4 text-[#424242]">Belum ada riwayat shift untuk akun Anda.</p>
               ) : (
-                auditLogs.slice(0, 6).map((al) => (
-                  <div key={al.id} className="py-2">
-                    <p className="font-semibold text-[#171717]">
-                      {al.action} · <span className="font-normal text-[#424242]">{al.user_name}</span>
-                    </p>
-                    <p className="font-mono text-[11px] text-[#9E9E9E]">
-                      {formatDateTime(al.device_created_at)} ·{' '}
-                      {String(al.metadata.receipt_number ?? al.target_id)}
-                    </p>
-                  </div>
-                ))
+                scopedShifts.map((sh) => {
+                  const diff =
+                    sh.closing_cash_actual !== null && sh.closing_cash_expected !== null
+                      ? sh.closing_cash_actual - sh.closing_cash_expected
+                      : null;
+                  return (
+                    <div key={sh.id} className="py-2.5 first:pt-0 last:pb-0">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[#171717]">
+                          {sh.user_name} ·{' '}
+                          <span
+                            className={
+                              sh.status === 'OPEN' ? 'text-[#009688]' : 'text-[#9E9E9E]'
+                            }
+                          >
+                            {sh.status === 'OPEN' ? 'Aktif' : 'Ditutup'}
+                          </span>
+                        </span>
+                        <span className="font-mono text-[#424242]">
+                          Modal {formatRupiah(sh.opening_cash)}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 font-mono text-[11px] text-[#9E9E9E]">
+                        Buka: {formatDateTime(sh.opened_at)}
+                        {sh.closed_at ? ` · Tutup: ${formatDateTime(sh.closed_at)}` : ''}
+                        {diff !== null ? ` · Selisih: ${formatRupiah(diff)}` : ''}
+                      </p>
+                    </div>
+                  );
+                })
               )}
             </div>
           </div>
+
+          {!isCashier && (
+            <div className="rounded-xl border border-[#E0E0E0] bg-white p-4">
+              <h3 className="text-sm font-bold text-[#171717]">Audit Log Aksi Sensitif</h3>
+              <div className="mt-3 divide-y divide-[#E0E0E0] text-xs">
+                {auditLogs.length === 0 ? (
+                  <p className="py-4 text-[#424242]">
+                    Belum ada log aksi sensitif (Void / Override).
+                  </p>
+                ) : (
+                  auditLogs.slice(0, 6).map((al) => (
+                    <div key={al.id} className="py-2">
+                      <p className="font-semibold text-[#171717]">
+                        {al.action} · <span className="font-normal text-[#424242]">{al.user_name}</span>
+                      </p>
+                      <p className="font-mono text-[11px] text-[#9E9E9E]">
+                        {formatDateTime(al.device_created_at)} ·{' '}
+                        {String(al.metadata.receipt_number ?? al.target_id)}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
